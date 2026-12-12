@@ -185,15 +185,33 @@ export function checkReferencedRetractions(articleCode: string): { needsCorrecti
 
 // ====== Flow 7: retract + publish（撤回完成后更新发布登记状态） ======
 
+/**
+ * 撤回只作用于「原获准渠道」：同一公报下编号最小、仍为已核准且未标异常的那条发布登记。
+ * 已经撤回的行不再重复处理；之后新登记并核准的替代刊本也不会被这次撤回连带下线。
+ */
 export function updatePublishAfterRetract(retractId: number): ActionResult {
   const retract = listRows('retract').find(r => Number(r.id) === retractId && r.status === '已核准')
   if (!retract) return { ok: false, message: `撤回更正 ${retractId} 不存在或未完成` }
   const correction = String(retract['更正事项'] ?? '')
   const publishes = listRows('publish')
+  const matchedCodes = new Set(
+    publishes
+      .filter(p => {
+        const code = String(p['公报编号'] ?? '')
+        return Boolean(code) && (correction.includes(code) || code.includes(correction))
+      })
+      .map(p => String(p['公报编号'] ?? '')),
+  )
+  const originalIds = new Set<number>()
+  for (const code of matchedCodes) {
+    const original = publishes
+      .filter(p => String(p['公报编号'] ?? '') === code && p.status === '已核准' && !p.abnormal)
+      .sort((a, b) => Number(a.id) - Number(b.id))[0]
+    if (original) originalIds.add(Number(original.id))
+  }
   let updated = 0
   const next = publishes.map(p => {
-    const code = String(p['公报编号'] ?? '')
-    if (correction.includes(code) || code.includes(correction)) {
+    if (originalIds.has(Number(p.id))) {
       updated++
       return { ...p, status: '已撤回', abnormal: true, pending: false }
     }

@@ -267,3 +267,7 @@ h2 {
 .cm-item.error .cm-label { color: #ef4444; }
 .cm-empty { padding: 12px; text-align: center; color: var(--muted); font-size: 13px; }
 .cross-info { color: #22c55e; }
+/* 发布登记台账里的档案员确认标记 */
+.review-stamp { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; margin-right: 6px; }
+.review-stamp.stamp-approved { background: #dff0e6; color: #1f7a5a; }
+.review-stamp.stamp-pending { background: #eef2f7; color: var(--muted); }

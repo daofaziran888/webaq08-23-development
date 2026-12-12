@@ -47,6 +47,12 @@
               <strong>{{ row['发布渠道'] }}</strong> {{ row['发布日期'] }}（{{ row.status }}）
               <button v-if="canOperate(row.status)" class="link" type="button" @click="execute('publish', row.id)">登记发布</button>
               <button v-if="row.status === '已核准' && !row.abnormal && !result.archive.length" class="link" type="button" @click="execute('create-archive', row.id)">创建归档登记</button>
+              <span
+                v-if="confirmationFor(row.id)"
+                class="review-stamp"
+                :class="confirmationFor(row.id)!.state === '已核准现行查用' ? 'stamp-approved' : 'stamp-other'"
+                :data-testid="`confirm-${row.id}`"
+              >{{ confirmationFor(row.id)!.state }}</span>
             </li>
           </ul>
           <RouterLink to="/publish">打开发布登记</RouterLink>
@@ -70,6 +76,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { lookupPublication, runPublicationOperation, type WorkflowOperation } from '@/domain/publication-workflow'
+import { archiveConfirmationsFor } from '@/domain/archive-review'
 
 const query = ref('')
 const result = ref<ReturnType<typeof lookupPublication>>()
@@ -80,6 +87,13 @@ function search() {
   if (!code) return
   message.value = ''
   result.value = lookupPublication(code)
+  confirmations.value = archiveConfirmationsFor(code)
+}
+
+const confirmations = ref<ReturnType<typeof archiveConfirmationsFor>>([])
+
+function confirmationFor(rowId: number) {
+  return confirmations.value.find((item) => item.publishId === Number(rowId))
 }
 
 function canOperate(status: string) {
@@ -91,6 +105,7 @@ function execute(operation: WorkflowOperation, rowId: number) {
   const code = result.value.code
   const outcome = runPublicationOperation(code, operation, rowId)
   result.value = lookupPublication(code)
+  confirmations.value = archiveConfirmationsFor(code)
   message.value = outcome.message
 }
 </script>
@@ -116,5 +131,20 @@ function execute(operation: WorkflowOperation, rowId: number) {
 }
 .workflow-message {
   min-height: 1.5em;
+}
+.review-stamp {
+  display: inline-block;
+  margin-left: 8px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+.stamp-approved {
+  background: #dff0e6;
+  color: #1f7a5a;
+}
+.stamp-other {
+  background: #eef2f7;
+  color: var(--muted);
 }
 </style>

@@ -10,7 +10,7 @@
           登记{{ meta.entity }}
         </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
-          导出{{ meta.name }}清单
+          {{ meta.key === 'archive' ? '导出本期现行查用清单' : `导出${meta.name}清单` }}
         </button>
       </div>
     </header>
@@ -21,6 +21,9 @@
         <strong class="stat-value">{{ item.value }}</strong>
       </article>
     </div>
+
+    <ArchiveReviewPanel v-if="meta.key === 'archive'" @changed="reload" />
+    <CurrentAccessList v-if="meta.key === 'archive'" />
 
     <!-- Cross-module interaction panel -->
     <details class="cross-module-panel" open>
@@ -65,6 +68,12 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <span
+              v-if="meta.key === 'publish'"
+              class="review-stamp"
+              :class="archiveReviewStateFor(row).state === '已核准现行查用' ? 'stamp-approved' : 'stamp-pending'"
+              :data-testid="`archive-confirm-${row.id}`"
+            >档案员：{{ archiveReviewStateFor(row).state }}</span>
             <button
               v-for="action in meta.actions"
               :key="action"
@@ -120,6 +129,10 @@ import {
   runAction as applyAction,
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
+import ArchiveReviewPanel from '@/views/ArchiveReviewPanel.vue'
+import CurrentAccessList from '@/views/CurrentAccessList.vue'
+import { exportCurrentAccessList, resetAccessListDelivery } from '@/api/access-list-delivery'
+import { archiveReviewStateFor } from '@/domain/archive-review'
 import {
   canPublishAfterApproval,
   checkProofingBeforeApproval,
@@ -378,6 +391,11 @@ function resetFilters() {
 async function exportRows() {
   errorMessage.value = ''
   try {
+    if (meta.key === 'archive') {
+      // 归档管理的导出入口固定导出本期现行查用清单
+      exportCurrentAccessList()
+      return
+    }
     await downloadEntries(meta.key, filters.value)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '导出失败'
@@ -430,5 +448,12 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  reload()
+  // 重新进入归档管理时，上一次未交付的清单中间态不再沿用
+  if (meta.key === 'archive') {
+    resetAccessListDelivery()
+  }
+})
+
 </script>
